@@ -3,23 +3,27 @@ on:
   pull_request:
     paths:
     - source/**
+    - tests/**
+    - README.md
+    - THIRD-PARTY-NOTICES.md
+    - APACHE-2.0.txt
+    - .github/workflows/run-tests.yml
   workflow_call:
 jobs:
   run_tests:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: ./source
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
     - uses: actions/checkout@v6
     - uses: actions/setup-dotnet@v6
       with:
         dotnet-version: 10.0.x
-    - name: Add local packages source
-      env:
-        READ_REPO_PACKAGES: ${{ secrets.READ_REPO_PACKAGES }}
-      run: dotnet nuget add source --name ne1410s --username ne1410s --password "${{ env.READ_REPO_PACKAGES }}" --store-password-in-clear-text "https://nuget.pkg.github.com/ne1410s/index.json"
-    - name: Restore tools
-      run: dotnet tool restore
+    - uses: actions/setup-node@v4
+      with:
+        node-version: 22
     - name: Build for release (failing build warnings)
-      run: dotnet build -c Release --no-incremental /warnaserror
+      run: dotnet build source/Analyse.slnx -c Release --no-incremental /warnaserror
+    - name: Test packed consumer projects
+      run: node --test tests/test_package.js

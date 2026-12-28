@@ -1,8 +1,8 @@
-﻿# Global AnalyzerConfig file
+# Global AnalyzerConfig file
 is_global = true
 global_level = 200
 
-# test variants
+# Test-profile overrides.
 dotnet_diagnostic.CA1031.severity = suggestion
 dotnet_diagnostic.CA1062.severity = suggestion
 dotnet_diagnostic.CA1707.severity = none
@@ -10,4 +10,3 @@ dotnet_diagnostic.CS1591.severity = none
 dotnet_diagnostic.IDE0021.severity = suggestion
 dotnet_diagnostic.SA1200.severity = suggestion
 dotnet_diagnostic.SA1600.severity = none
-dotnet_diagnostic.S2114.severity = suggestion

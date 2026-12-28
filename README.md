@@ -1,45 +1,117 @@
-# Analyse and Analyse.4Tests
-## Overview
-These packages adds Roslyn analyser rules and implementation.
-Additionally, there are a small number of project properties that are provided to the referencing project. 
+# Analyse
 
-The `Analyse.4Tests` package is very similar to `Analyse`, with a small number of rule relaxations, and does not make referencing projects generate documentation on build.
+Analyse is an opinionated set of C# code-analysis defaults. Add one package to
+each project you want to analyze:
 
-## Notes
-
-### Overriding Stylecop Header
-Likely you may wish to remove or customise the Stylecop file header that ships by default. There are two suggested ways to do this, according to your desired outcome:
-
-#### [A] Removing Header
-If you don't care about headers, you can simply suppress the rule in a `.editorconfig` file. For example:
-```bash
-# SA1633: File should have header
-dotnet_diagnostic.SA1633.severity = none
-```
-
-#### [B] Customising Header
-If you want the header with your own values, then add a `stylecop.json` file to your solution root as follows:
-```json
-{
-  "$schema": "https://raw.githubusercontent.com/DotNetAnalyzers/StyleCopAnalyzers/master/StyleCop.Analyzers/StyleCop.Analyzers/Settings/stylecop.schema.json",
-  "settings": {
-    "documentationRules": {
-      "companyName": "YOUR COMPANY NAME HERE"
-    }
-  }
-}
-```
-Then, be sure to replace the stock file with the above file in your `.csproj` files, e.g. like so:
 ```xml
-<ItemGroup>
-  <AdditionalFiles Include="../stylecop.json" />
-  <AdditionalFiles Remove="$(NuGetPackageRoot)analyse/**/content/stylecop.json" />
-</ItemGroup>
+<PackageReference Include="Analyse" Version="2.0.0" PrivateAssets="all" />
 ```
-The above assumes your central stylecop.json is one directory above the project, hence the `../stylecop.json` relative path, but this may be changes according to your needs. 
 
-### Commands
-```powershell
-# Pack and publish a pre-release to a local feed
-$suffix="alpha001"; dotnet pack -c Release -o nu --version-suffix $suffix; dotnet nuget push "nu\*.*$suffix.nupkg" --source localdev; gci nu/ | ri -r; rmdir nu
+The package contains pinned Roslynator and StyleCop analyzers alongside the
+analyzers provided by the .NET SDK. Consumers update **Analyse**, rather than
+receiving separate NuGet update prompts for its bundled analyzers. The
+third-party components and licenses remain visible in
+[THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+## Defaults
+
+- Correctness, public XML documentation and practical style observations are
+  generally warnings; less clear-cut preferences are suggestions. Compiler
+  errors remain errors. A project that uses `TreatWarningsAsErrors` can still
+  promote warnings to errors.
+- Analyse supplies a production profile and selects its test profile when
+  `IsTestProject` is `true`. The test profile relaxes documentation and several
+  naming and design rules.
+- File headers are not reported by default. No company name or `stylecop.json`
+  is imposed on your project.
+- Analyse enables XML documentation generation by default, including in test
+  projects, but the test profile suppresses missing-public-documentation
+  warnings. Set `GenerateDocumentationFile` to `false` in the project to opt
+  out of generating XML documentation.
+- Analyse does not set your language version or force all SDK rules on. The
+  checked-in global configs specify the chosen overrides; other enabled
+  analyzer and SDK defaults can still vary with your SDK. Suggestions may
+  appear in the IDE without appearing in build output.
+
+The package is intended for SDK-style C# projects using `PackageReference`.
+Its integration tests exercise the .NET 8 and 10 target frameworks. Analyzer
+execution depends on the compiler host as well as the target framework; older
+SDKs and IDE hosts have not been verified by this project.
+
+## Customize
+
+For atypical test projects, select a profile explicitly:
+
+```xml
+<PropertyGroup>
+  <AnalyseProfile>Test</AnalyseProfile>
+  <!-- Or: <AnalyseProfile>Production</AnalyseProfile> -->
+</PropertyGroup>
 ```
+
+Set individual diagnostic severities in your project's `.editorconfig`:
+
+```ini
+root = true
+
+[*.cs]
+dotnet_diagnostic.RCS1214.severity = suggestion
+dotnet_diagnostic.CS1591.severity = none
+```
+
+For example, to require a StyleCop file header, set
+`dotnet_diagnostic.SA1633.severity = warning` in that section. Its default is
+`silent`, so it produces no visible warning but can be enabled per file.
+StyleCop settings can also be added to `.editorconfig`, for example
+`stylecop.documentation.companyName = Your company`. See the
+[StyleCop configuration reference](https://github.com/DotNetAnalyzers/StyleCopAnalyzers/blob/1.3.180/documentation/Configuration.md).
+Alternatively, create your own `stylecop.json` and provide its path relative to
+the project:
+
+```xml
+<PropertyGroup>
+  <AnalyseStyleCopSettings>stylecop.json</AnalyseStyleCopSettings>
+</PropertyGroup>
+```
+
+For example, the file can contain
+`{"settings":{"documentationRules":{"companyName":"Your company"}}}`.
+Alternatively, include your file as an `AdditionalFiles` item yourself, but
+do not use both methods for the same file.
+
+## Migrating from 1.x
+
+Replace `Analyse.4Tests` with `Analyse` in test projects; the test profile is
+selected automatically for projects using `Microsoft.NET.Test.Sdk`. Set
+`AnalyseProfile` explicitly if another test framework does not set
+`IsTestProject`. Remove old workarounds that remove Analyse's bundled
+`stylecop.json`; v2 no longer provides one.
+
+Do not reference `Analyse.4Tests`, `Roslynator.Analyzers`, or
+`StyleCop.Analyzers` directly in the same project as Analyse v2: the old test
+package conflicts with the new profile, and the others duplicate bundled
+analyzers. The build reports an error for these direct combinations.
+
+v2 removes the floating Sonar, Roslynator CodeAnalysis and Roslynator
+Formatting packages, the `AnalysisMode=all` and `LangVersion=latest`
+overrides, and the old error-level style/documentation rules. Sonar's current
+package has a separate source-available license; if you need Sonar rules,
+evaluate its terms and add it separately. Existing `Analyse.4Tests` 1.x
+releases remain available for projects that cannot yet migrate.
+
+## Maintenance
+
+Bundled versions are declared in `source/Analyse/Analyse.csproj`. When
+updating either analyzer, review its license and packaged assets, run the
+consumer tests, compare diagnostic changes, and describe user-visible changes
+in the release notes. Update the version prefix explicitly before creating
+the next release; the release workflow does not increment it. The currently
+bundled versions are Roslynator.Analyzers 5.1.1 and StyleCop.Analyzers
+1.3.180. The StyleCop upgrade adds modern C# support and may produce new
+warnings; SA1315 is a suggestion and SA1317 is silent by default. Both can
+be configured in `.editorconfig`.
+
+Run the integration tests with `node --test tests/test_package.js`; they pack
+Analyse and restore temporary consumer projects from a local feed. Building
+the package requires the .NET SDK and restoring its pinned build-time
+dependencies.

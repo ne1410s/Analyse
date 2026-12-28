@@ -1,0 +1,20 @@
+<Project>
+  <PropertyGroup>
+    <AnalyseProfile Condition="'$(AnalyseProfile)' == '' and '$(IsTestProject)' == 'true'">Test</AnalyseProfile>
+    <AnalyseProfile Condition="'$(AnalyseProfile)' == ''">Production</AnalyseProfile>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <EditorConfigFiles Include="$(MSBuildThisFileDirectory)..\content\Analyse.Test.globalconfig" Condition="'$(AnalyseProfile)' == 'Test'" />
+    <AdditionalFiles Include="$(AnalyseStyleCopSettings)" Condition="'$(AnalyseStyleCopSettings)' != ''" />
+    <_AnalyseConflictingPackage Include="@(PackageReference->WithMetadataValue('Identity', 'Analyse.4Tests'))" />
+    <_AnalyseConflictingPackage Include="@(PackageReference->WithMetadataValue('Identity', 'Roslynator.Analyzers'))" />
+    <_AnalyseConflictingPackage Include="@(PackageReference->WithMetadataValue('Identity', 'StyleCop.Analyzers'))" />
+  </ItemGroup>
+
+  <Target Name="ValidateAnalyseConfiguration" BeforeTargets="CoreCompile">
+    <Error Condition="'$(AnalyseProfile)' != 'Production' and '$(AnalyseProfile)' != 'Test'" Text="AnalyseProfile must be Production or Test; received '$(AnalyseProfile)'." />
+    <Error Condition="'$(AnalyseStyleCopSettings)' != '' and !Exists('$(AnalyseStyleCopSettings)')" Text="AnalyseStyleCopSettings file not found: $(AnalyseStyleCopSettings)" />
+    <Error Condition="'@(_AnalyseConflictingPackage)' != ''" Text="Analyse already includes these analyzers or replaces the old test package. Remove the conflicting package reference(s): @(_AnalyseConflictingPackage, ', ')." />
+  </Target>
+</Project>
