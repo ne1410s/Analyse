@@ -104,14 +104,42 @@ releases remain available for projects that cannot yet migrate.
 Bundled versions are declared in `source/Analyse/Analyse.csproj`. When
 updating either analyzer, review its license and packaged assets, run the
 consumer tests, compare diagnostic changes, and describe user-visible changes
-in the release notes. Update the version prefix explicitly before creating
-the next release; the release workflow does not increment it. The currently
-bundled versions are Roslynator.Analyzers 5.1.1 and StyleCop.Analyzers
-1.3.180. The StyleCop upgrade adds modern C# support and may produce new
-warnings; SA1315 is a suggestion and SA1317 is silent by default. Both can
-be configured in `.editorconfig`.
+in the release notes. The currently bundled versions are Roslynator.Analyzers
+5.1.1 and StyleCop.Analyzers 1.3.180. The StyleCop upgrade adds modern C#
+support and may produce new warnings; SA1315 is a suggestion and SA1317 is
+silent by default. Both can be configured in `.editorconfig`.
 
 Run the integration tests with `node --test tests/test_package.js`; they pack
 Analyse and restore temporary consumer projects from a local feed. Building
 the package requires the .NET SDK and restoring its pinned build-time
 dependencies.
+
+### CI and releases
+
+The single GitHub Actions workflow builds and runs .NET and packaged-consumer
+tests on Windows and Linux for every branch push and pull request. Successful
+pushes to `main` receive a `v<VersionPrefix>-pre.<run number>` tag. A published
+GitHub Release runs the checks again on its tagged commit before publishing
+its package to nuget.org. A prerelease tag must use that generated format and
+be marked as a prerelease; a stable release uses `v<VersionPrefix>` and must
+not be marked as a prerelease. The tagged commit must be in `main` history,
+and its project version must match the tag.
+
+Configure nuget.org trusted publishing for this repository and the `main.yml`
+workflow, and set the `NUGET_USER` GitHub Actions repository variable to the
+nuget.org username that owns the trusted publishing policy (not an email
+address). The workflow exchanges a GitHub OIDC token for a short-lived NuGet
+API key; no long-lived API key secret is required. If the NuGet policy specifies
+an environment, it must also match the publish job's GitHub environment.
+
+The workflow's `GITHUB_TOKEN` also needs permission to create tags and push to
+`main`; branch protection must permit that push. After a successful stable
+NuGet publish, the workflow increments the patch version on `main`. Prereleases
+do not increment it. To change the major or minor version, update
+`VersionPrefix` explicitly before tagging the release.
+
+If publishing succeeds but the version commit fails (for example, because
+`main` changed or branch protection rejects the push), the workflow fails
+and reports that the version must be updated manually. NuGet versions are
+immutable: check nuget.org before retrying a failed publish; an existing
+version is not silently skipped.
